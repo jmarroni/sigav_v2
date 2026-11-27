@@ -326,7 +326,15 @@ function getMes($numero){
                             </a>
                         </li>
                     <?php } ?>
-                   
+                    <?php // Mismo rol mínimo que EcommerceFacturaController::ROL_MINIMO (rol_id >= 4). ?>
+                    <?php if (getRol() >= 4) { ?>
+                        <li class="<?php echo (isset($menu["ventas_ecommerce"]))?$menu["ventas_ecommerce"]:""; ?>">
+                            <a href="/ventas-ecommerce">
+                                <i class="fa fa-shopping-cart push-5-r"></i>Ventas e-commerce
+                            </a>
+                        </li>
+                    <?php } ?>
+
                     <li class="dropdown">
                         <a href="javascript:void(0)" class="dropdown-toggle" data-toggle="dropdown" role="button" aria-haspopup="true" aria-expanded="false">
                             <i class="fa fa-area-chart push-5-r"></i>Reportes <span class="caret"></span>

@@ -9,7 +9,7 @@ if(isset($_POST["reporte_desde"])) $reporte_desde = $_POST["reporte_desde"];
 if(isset($_POST["reporte_hasta"])) $reporte_hasta = $_POST["reporte_hasta"];
 if(isset($_POST["proveedor"]) && $_POST["proveedor"] != 0){ $proveedor = " and pr.proveedores_id = ".$_POST["proveedor"]; $proveedor_id =$_POST["proveedor"];}
 //Productos vendidos hoy
-$sql = "SELECT * FROM `ventas` v inner join productos pr ON pr.id= v.productos_id  WHERE `fecha` > '".date("Y-m-d")."'".$proveedor;
+$sql = "SELECT * FROM `ventas` v inner join productos pr ON pr.id= v.productos_id  WHERE `fecha` > '".date("Y-m-d")."' AND v.estado <> 4".$proveedor;
 $resultado = $conn->query($sql);
 if ($resultado->num_rows > 0) {
     $cantidad_de_ventas = $resultado->num_rows; 
@@ -19,8 +19,8 @@ if ($resultado->num_rows > 0) {
 //Productos vendidos hoy por el usuario
 //Productos vendidos hoy por el usuario
 if (isset($_POST["reporte_desde"]) && isset($_POST["reporte_hasta"]) ){
-    $sql = "SELECT v.*,pr.*, v.fecha as vfecha FROM `ventas` v inner join productos pr ON pr.id= v.productos_id  where v.fecha between '".$_POST["reporte_desde"]."' AND v.sucursal_id = 3 AND '".$_POST["reporte_hasta"]."'".$proveedor;
-} else $sql = "SELECT v.*,pr.*, v.fecha as vfecha FROM `ventas` v inner join productos pr ON pr.id= v.productos_id where v.fecha > '".date("Y-m-d")."' AND v.sucursal_id = 3 ".$proveedor;
+    $sql = "SELECT v.*,pr.*, v.fecha as vfecha FROM `ventas` v inner join productos pr ON pr.id= v.productos_id  where v.fecha between '".$_POST["reporte_desde"]."' AND v.sucursal_id = 3 AND '".$_POST["reporte_hasta"]."' AND v.estado <> 4".$proveedor;
+} else $sql = "SELECT v.*,pr.*, v.fecha as vfecha FROM `ventas` v inner join productos pr ON pr.id= v.productos_id where v.fecha > '".date("Y-m-d")."' AND v.sucursal_id = 3 AND v.estado <> 4 ".$proveedor;
 $resultado = $conn->query($sql);
 $total = 0;
 $cantidad_de_ventas_usuario = 0;

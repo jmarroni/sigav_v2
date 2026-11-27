@@ -9,6 +9,7 @@ use App\Models\Producto;
 use App\Models\Stock;
 use App\Models\Stock_log;
 use App\Support\Precio;
+use Carbon\Carbon;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -23,6 +24,9 @@ use Illuminate\Support\Facades\Validator;
  * - Todo o nada: todos los ítems se validan bajo bloqueo; si uno falla no se descuenta ninguno.
  * - Idempotente por `referencia` (por usuario de API): un reintento con la misma referencia
  *   ya confirmada responde ok sin descontar otra vez.
+ * - `contacto`, `envio` y `pago` son opcionales e informativos: se guardan en el pedido
+ *   para la pantalla "Ventas e-commerce", pero no cambian el precio que se factura
+ *   (sigue siendo el de SIGAV) y el envío no se factura.
  */
 class VentaController extends Controller
 {
@@ -42,6 +46,22 @@ class VentaController extends Controller
             'cliente.numero_documento' => 'required_with:cliente|digits_between:7,11',
             'cliente.nombre' => 'required_with:cliente|string|max:200',
             'cliente.condicion_iva' => 'nullable|in:1,2,3,4',
+            // Opcionales e informativos (ver docblock de la clase).
+            'contacto' => 'nullable|array',
+            'contacto.email' => 'nullable|email|max:255',
+            'contacto.telefono' => 'nullable|string|max:50',
+            'envio' => 'nullable|array',
+            'envio.costo' => 'nullable|numeric|min:0|max:99999999',
+            'envio.transportista' => 'nullable|string|max:50',
+            'envio.modalidad' => 'nullable|in:domicilio,retiro',
+            'envio.direccion' => 'nullable|string|max:255',
+            'envio.ciudad' => 'nullable|string|max:100',
+            'envio.provincia' => 'nullable|string|max:100',
+            'envio.codigo_postal' => 'nullable|string|max:20',
+            'pago' => 'nullable|array',
+            'pago.total' => 'nullable|numeric|min:0|max:9999999999',
+            'pago.pagado_at' => 'nullable|date',
+            'pago.medio_pago' => 'nullable|string|max:120',
         ]);
         if ($validador->fails()) {
             return response()->json([
@@ -68,8 +88,9 @@ class VentaController extends Controller
 
         try {
             $cliente = $request->input('cliente');
-            DB::transaction(function () use ($usuario, $referencia, $pedido, $cliente) {
-                $this->descontar($usuario, $referencia, $pedido, $cliente);
+            $extras = $this->datosInformativos($request);
+            DB::transaction(function () use ($usuario, $referencia, $pedido, $cliente, $extras) {
+                $this->descontar($usuario, $referencia, $pedido, $cliente, $extras);
             });
         } catch (ReferenciaDuplicada $e) {
             // Otro pedido con la misma referencia confirmó en paralelo.
@@ -85,6 +106,47 @@ class VentaController extends Controller
         return response()->json(['ok' => true]);
     }
 
+    /**
+     * Contacto, envío y pago ya validados, como columnas de api_ventas_referencias.
+     * Los largos ya los controla el validador; mb_substr queda como red por si
+     * cambia una regla y no la columna.
+     */
+    private function datosInformativos(Request $request): array
+    {
+        $texto = function (string $clave, int $largo) use ($request) {
+            $valor = $request->input($clave);
+            if ($valor === null || $valor === '') {
+                return null;
+            }
+
+            return mb_substr(trim((string) $valor), 0, $largo);
+        };
+        $importe = function (string $clave) use ($request) {
+            $valor = $request->input($clave);
+
+            return $valor === null || $valor === '' ? null : number_format((float) $valor, 2, '.', '');
+        };
+        $pagadoAt = $request->input('pago.pagado_at');
+
+        return [
+            'contacto_email' => $texto('contacto.email', 255),
+            'contacto_telefono' => $texto('contacto.telefono', 50),
+            'envio_costo' => $importe('envio.costo'),
+            'envio_transportista' => $texto('envio.transportista', 50),
+            'envio_modalidad' => $request->input('envio.modalidad'),
+            'envio_direccion' => $texto('envio.direccion', 255),
+            'envio_ciudad' => $texto('envio.ciudad', 100),
+            'envio_provincia' => $texto('envio.provincia', 100),
+            'envio_codigo_postal' => $texto('envio.codigo_postal', 20),
+            'total_cobrado' => $importe('pago.total'),
+            // La web manda ISO 8601 con offset: se guarda en la zona horaria de la app.
+            'pagado_at' => $pagadoAt
+                ? Carbon::parse($pagadoAt)->setTimezone(config('app.timezone'))->format('Y-m-d H:i:s')
+                : null,
+            'medio_pago' => $texto('pago.medio_pago', 120),
+        ];
+    }
+
     private function yaConfirmada($userId, string $referencia): bool
     {
         return DB::table('api_ventas_referencias')
@@ -98,7 +160,7 @@ class VentaController extends Controller
      * incluida la fila de referencia (así un reintento tras reponer stock sí procesa).
      * El stock que se descuenta es el de la sucursal configurada en ECOMMERCE_SUCURSAL_ID.
      */
-    private function descontar($usuario, string $referencia, array $pedido, ?array $cliente): void
+    private function descontar($usuario, string $referencia, array $pedido, ?array $cliente, array $extras): void
     {
         $sucursalId = (int) config('ecommerce.sucursal_id');
         if ($sucursalId <= 0) {
@@ -109,7 +171,7 @@ class VentaController extends Controller
         }
 
         try {
-            DB::table('api_ventas_referencias')->insert([
+            DB::table('api_ventas_referencias')->insert($extras + [
                 'user_id' => $usuario->id,
                 'referencia' => $referencia,
                 'created_at' => now(),

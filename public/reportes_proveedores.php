@@ -53,7 +53,7 @@ if ($resultado->num_rows > 0) {
         ON pr.id= v.productos_id  
         INNER JOIN proveedores p
         ON p.`id` = pr.`proveedores_id`
-        WHERE v.sucursal_id = ".getSucursal($_COOKIE["sucursal"])." AND v.`fecha` BETWEEN '$reporte_desde' AND '$reporte_hasta' AND p.id ='{$row["id"]}' GROUP BY p.`id`";
+        WHERE v.sucursal_id = ".getSucursal($_COOKIE["sucursal"])." AND v.estado <> 4 AND v.`fecha` BETWEEN '$reporte_desde' AND '$reporte_hasta' AND p.id ='{$row["id"]}' GROUP BY p.`id`";
        //s echo $sql_cobro;exit();
         $resultado_query_cobro = $conn->query($sql_cobro);
         if ($row_pago_cobro = $resultado_query_cobro->fetch_assoc()) {

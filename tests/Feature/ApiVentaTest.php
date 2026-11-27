@@ -406,4 +406,93 @@ class ApiVentaTest extends TestCase
         ]);
         $this->assertSame(9, $this->stock(30));
     }
+    /** Pedido completo como lo manda la web, con contacto, envío y pago. */
+    private function ventaCompleta(string $referencia, array $extra = [])
+    {
+        return $this->withHeaders($this->headers())->postJson('/api/auth/productos/venta', array_merge([
+            'referencia' => $referencia,
+            'items' => [['codigo_barras' => '13_ACER00076217185', 'cantidad' => 1]],
+            'cliente' => ['tipo_documento' => 'DNI', 'numero_documento' => '30111222', 'nombre' => 'Ana Pérez'],
+            'contacto' => ['email' => 'ana@example.com', 'telefono' => '2944123456'],
+            'envio' => [
+                'costo' => 15461.13, 'transportista' => 'Via Cargo', 'modalidad' => 'domicilio',
+                'direccion' => 'Mitre 123', 'ciudad' => 'Viedma', 'provincia' => 'Río Negro', 'codigo_postal' => '8500',
+            ],
+            'pago' => ['total' => 81461.13, 'pagado_at' => '2026-11-26T17:00:00-03:00', 'medio_pago' => 'Visa crédito'],
+        ], $extra));
+    }
+
+    /** @test */
+    public function contacto_envio_y_pago_opcionales_quedan_guardados_en_el_pedido()
+    {
+        $this->usuarioApi();
+
+        $this->ventaCompleta('PED-E')->assertOk()->assertExactJson(['ok' => true]);
+
+        $pedido = DB::table('api_ventas_referencias')->where('referencia', 'PED-E')->first();
+        $this->assertSame('ana@example.com', $pedido->contacto_email);
+        $this->assertSame('2944123456', $pedido->contacto_telefono);
+        $this->assertEquals(15461.13, (float) $pedido->envio_costo);
+        $this->assertSame('Via Cargo', $pedido->envio_transportista);
+        $this->assertSame('domicilio', $pedido->envio_modalidad);
+        $this->assertSame('Mitre 123', $pedido->envio_direccion);
+        $this->assertSame('Viedma', $pedido->envio_ciudad);
+        $this->assertSame('Río Negro', $pedido->envio_provincia);
+        $this->assertSame('8500', $pedido->envio_codigo_postal);
+        $this->assertEquals(81461.13, (float) $pedido->total_cobrado);
+        $this->assertSame('Visa crédito', $pedido->medio_pago);
+        // La fecha de pago se guarda en la zona horaria de la app.
+        $this->assertSame(
+            \Carbon\Carbon::parse('2026-11-26T17:00:00-03:00')->setTimezone(config('app.timezone'))->format('Y-m-d H:i:s'),
+            \Carbon\Carbon::parse($pedido->pagado_at)->format('Y-m-d H:i:s')
+        );
+        // El precio de los renglones sigue siendo el de SIGAV, no lo que informó la web.
+        $this->assertDatabaseHas('ventas', ['referencia_api' => 'PED-E', 'precio' => '66000.00']);
+    }
+
+    /** @test */
+    public function sin_contacto_envio_ni_pago_el_pedido_sigue_funcionando_igual()
+    {
+        $this->usuarioApi();
+
+        $this->venta('PED-SIN', [['codigo_barras' => '13_ACER00076217185', 'cantidad' => 1]])
+            ->assertOk()->assertExactJson(['ok' => true]);
+
+        $pedido = DB::table('api_ventas_referencias')->where('referencia', 'PED-SIN')->first();
+        $this->assertNull($pedido->contacto_email);
+        $this->assertNull($pedido->envio_costo);
+        $this->assertNull($pedido->envio_modalidad);
+        $this->assertNull($pedido->total_cobrado);
+        $this->assertNull($pedido->pagado_at);
+        $this->assertNull($pedido->anulado_at);
+        $this->assertSame(4, $this->stock(1));
+    }
+
+    /** @test */
+    public function contacto_envio_o_pago_invalidos_responden_422_y_no_descuentan()
+    {
+        $this->usuarioApi();
+        $invalidos = [
+            'email' => ['contacto' => ['email' => 'no-es-un-mail']],
+            'telefono largo' => ['contacto' => ['telefono' => str_repeat('9', 51)]],
+            'costo negativo' => ['envio' => ['costo' => -1]],
+            'costo no numérico' => ['envio' => ['costo' => 'gratis']],
+            'modalidad' => ['envio' => ['modalidad' => 'drone']],
+            'transportista largo' => ['envio' => ['transportista' => str_repeat('x', 51)]],
+            'codigo postal largo' => ['envio' => ['codigo_postal' => str_repeat('1', 21)]],
+            'total negativo' => ['pago' => ['total' => -5]],
+            'fecha' => ['pago' => ['pagado_at' => 'ayer a la tarde']],
+            'medio largo' => ['pago' => ['medio_pago' => str_repeat('x', 121)]],
+            'envio no es objeto' => ['envio' => 'domicilio'],
+        ];
+
+        foreach ($invalidos as $caso => $extra) {
+            $this->ventaCompleta('PED-X', $extra)
+                ->assertStatus(422)
+                ->assertJsonPath('motivo', 'datos_invalidos');
+        }
+
+        $this->assertSame(5, $this->stock(1));
+        $this->assertDatabaseMissing('api_ventas_referencias', ['referencia' => 'PED-X']);
+    }
 }

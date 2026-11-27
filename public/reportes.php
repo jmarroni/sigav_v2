@@ -14,7 +14,7 @@ if(isset($_POST["reporte_desde"])) $reporte_desde = $_POST["reporte_desde"]; els
 if(isset($_POST["reporte_hasta"])) $reporte_hasta = $_POST["reporte_hasta"]; else $reporte_hasta = (new DateTime(date("Y-m-d")))->modify('+1 day')->format('Y-m-d');
 if(isset($_POST["proveedor"]) && $_POST["proveedor"] != 0){ $proveedor = " and pr.proveedores_id = ".$_POST["proveedor"]; $proveedor_id =$_POST["proveedor"];}
 //Productos vendidos hoy
-$sql = "SELECT * FROM `ventas` v inner join productos pr ON pr.id= v.productos_id  WHERE v.sucursal_id = ".getSucursal($_COOKIE["sucursal"])." AND v.`fecha` > '".date("Y-m-d")."'".$proveedor;
+$sql = "SELECT * FROM `ventas` v inner join productos pr ON pr.id= v.productos_id  WHERE v.sucursal_id = ".getSucursal($_COOKIE["sucursal"])." AND v.`fecha` > '".date("Y-m-d")."' AND v.estado <> 4".$proveedor;
 
 $resultado = $conn->query($sql);
 if ($resultado->num_rows > 0) {
@@ -24,8 +24,8 @@ if ($resultado->num_rows > 0) {
 }
 //Productos vendidos hoy por el usuario
 if (isset($_POST["reporte_desde"]) && isset($_POST["reporte_hasta"]) ){
-    $sql = "SELECT v.*,pr.*, v.fecha as vfecha FROM `ventas` v inner join productos pr ON pr.id= v.productos_id  where v.fecha between '".$reporte_desde."' AND '".$reporte_hasta."' AND v.sucursal_id = ".getSucursal($_COOKIE["sucursal"])." ".$proveedor;
-} else $sql = "SELECT v.*,pr.*, v.fecha as vfecha FROM `ventas` v inner join productos pr ON pr.id= v.productos_id where v.fecha > '".date("Y-m-d")."' AND v.sucursal_id = ".getSucursal($_COOKIE["sucursal"]).$proveedor;
+    $sql = "SELECT v.*,pr.*, v.fecha as vfecha FROM `ventas` v inner join productos pr ON pr.id= v.productos_id  where v.fecha between '".$reporte_desde."' AND '".$reporte_hasta."' AND v.estado <> 4 AND v.sucursal_id = ".getSucursal($_COOKIE["sucursal"])." ".$proveedor;
+} else $sql = "SELECT v.*,pr.*, v.fecha as vfecha FROM `ventas` v inner join productos pr ON pr.id= v.productos_id where v.fecha > '".date("Y-m-d")."' AND v.estado <> 4 AND v.sucursal_id = ".getSucursal($_COOKIE["sucursal"]).$proveedor;
 // echo $sql;exit();
 $resultado = $conn->query($sql);
 $total = 0;
@@ -144,7 +144,7 @@ $sql = "SELECT
   	}
   }
   
-  $sql = "SELECT SUM(precio * cantidad) AS montos, SUBSTRING(fecha,1,10) as fecha FROM ventas WHERE fecha like '".substr($reporte_desde,0,7)."%' AND sucursal_id = ".getSucursal($_COOKIE["sucursal"])."  GROUP BY SUBSTRING(fecha,1,10)";
+  $sql = "SELECT SUM(precio * cantidad) AS montos, SUBSTRING(fecha,1,10) as fecha FROM ventas WHERE estado <> 4 AND fecha like '".substr($reporte_desde,0,7)."%' AND sucursal_id = ".getSucursal($_COOKIE["sucursal"])."  GROUP BY SUBSTRING(fecha,1,10)";
   // echo $sql;exit();
   $resultado_sql= $conn->query($sql);
   $data_facturacion = array();
@@ -293,8 +293,8 @@ function line_chart() {
                             <tbody>
                             <?php 
                             if (isset($_POST["reporte_desde"]) && isset($_POST["reporte_hasta"]) ){
-                                $sql = "SELECT SUM(v.cantidad) as cantidad,pr.nombre, pr.precio_unidad as precio, pr.costo as costo, pr.precio_unidad - pr.costo as ganancia, stock, precio_reposicion FROM `ventas` v inner join productos pr on pr.id = v.productos_id WHERE v.`fecha` between '".$_POST["reporte_desde"]."' AND '".$_POST["reporte_hasta"]."' AND v.sucursal_id = ".getSucursal($_COOKIE["sucursal"])." $proveedor group BY pr.id ORDER BY cantidad DESC";
-                            } else $sql = "SELECT SUM(v.cantidad) as cantidad,pr.nombre, pr.precio_unidad as precio, pr.costo as costo, pr.precio_unidad - pr.costo as ganancia, stock, precio_reposicion FROM `ventas` v inner join productos pr on pr.id = v.productos_id WHERE v.`fecha` > '".date("Y-m-d")."' AND v.sucursal_id = ".getSucursal($_COOKIE["sucursal"])."  $proveedor group BY pr.id ORDER BY cantidad DESC";
+                                $sql = "SELECT SUM(v.cantidad) as cantidad,pr.nombre, pr.precio_unidad as precio, pr.costo as costo, pr.precio_unidad - pr.costo as ganancia, stock, precio_reposicion FROM `ventas` v inner join productos pr on pr.id = v.productos_id WHERE v.`fecha` between '".$_POST["reporte_desde"]."' AND '".$_POST["reporte_hasta"]."' AND v.estado <> 4 AND v.sucursal_id = ".getSucursal($_COOKIE["sucursal"])." $proveedor group BY pr.id ORDER BY cantidad DESC";
+                            } else $sql = "SELECT SUM(v.cantidad) as cantidad,pr.nombre, pr.precio_unidad as precio, pr.costo as costo, pr.precio_unidad - pr.costo as ganancia, stock, precio_reposicion FROM `ventas` v inner join productos pr on pr.id = v.productos_id WHERE v.`fecha` > '".date("Y-m-d")."' AND v.estado <> 4 AND v.sucursal_id = ".getSucursal($_COOKIE["sucursal"])."  $proveedor group BY pr.id ORDER BY cantidad DESC";
                             $resultado = $conn->query($sql) or die(mysqli_error($conn)." Q=".$sql);
                             if ($resultado->num_rows > 0) {
                                 $i = 1;

@@ -14,7 +14,7 @@ if(isset($_POST["reporte_desde"])) $reporte_desde = $_POST["reporte_desde"];
 if(isset($_POST["reporte_hasta"])) $reporte_hasta = $_POST["reporte_hasta"];
 if(isset($_POST["proveedor"]) && $_POST["proveedor"] != 0){ $proveedor = " and pr.proveedores_id = ".$_POST["proveedor"]; $proveedor_id =$_POST["proveedor"];}
 //Productos vendidos hoy
-$sql = "SELECT * FROM `ventas` v inner join productos pr ON pr.id= v.productos_id  WHERE v.sucursal_id = ".getSucursal($_COOKIE["sucursal"])." AND v.`fecha` > '".date("Y-m-d")."'".$proveedor;
+$sql = "SELECT * FROM `ventas` v inner join productos pr ON pr.id= v.productos_id  WHERE v.sucursal_id = ".getSucursal($_COOKIE["sucursal"])." AND v.`fecha` > '".date("Y-m-d")."' AND v.estado <> 4".$proveedor;
 
 $resultado = $conn->query($sql);
 if ($resultado->num_rows > 0) {

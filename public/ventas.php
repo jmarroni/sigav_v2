@@ -17,7 +17,7 @@ require ('header.php');
 //     exit();
 // }
 //Productos vendidos hoy
-$sql = "SELECT * FROM `ventas` v WHERE `fecha` > '".date("Y-m-d")."'";
+$sql = "SELECT * FROM `ventas` v WHERE `fecha` > '".date("Y-m-d")."' AND v.estado <> 4";
 $resultado = $conn->query($sql);
 if ($resultado->num_rows > 0) {
     $cantidad_de_ventas = $resultado->num_rows;
@@ -315,7 +315,7 @@ $conn->query($sql_update);
                 <table class="sg-sale-table">
                     <tbody>
                     <?php
-                    $sql = "SELECT v.*,v.fecha as fecha_vta, v.usuario as usuario_vta, v.descuento as descuento_venta, pr.*,st.stock as stock_sucursal FROM `ventas` v inner join productos pr on pr.id = v.productos_id left join stock st ON (st.productos_id = pr.id AND st.sucursal_id = ".getSucursal($_COOKIE["sucursal"]).") WHERE v.`fecha` > '".date("Y-m-d")."' ORDER BY v.id DESC";
+                    $sql = "SELECT v.*,v.fecha as fecha_vta, v.usuario as usuario_vta, v.descuento as descuento_venta, pr.*,st.stock as stock_sucursal FROM `ventas` v inner join productos pr on pr.id = v.productos_id left join stock st ON (st.productos_id = pr.id AND st.sucursal_id = ".getSucursal($_COOKIE["sucursal"]).") WHERE v.`fecha` > '".date("Y-m-d")."' AND v.estado <> 4 ORDER BY v.id DESC";
                     // echo $sql;exit();
                     $resultado = $conn->query($sql);
                     if ($resultado->num_rows > 0) {

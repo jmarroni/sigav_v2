@@ -57,7 +57,8 @@ if ($resultado->num_rows > 0) {
 }
 
 // Elimino cualquier resto de venta que no se realizo para que no se vuelva a facturar, todas quedan en estado 5.
-$sql_update = "UPDATE ventas SET estado = 5 WHERE estado = 1 OR estado = 3";
+// Las ventas del e-commerce (referencia_api) no se tocan: esperan en /ventas-ecommerce a que alguien las facture o anule.
+$sql_update = "UPDATE ventas SET estado = 5 WHERE (estado = 1 OR estado = 3) AND referencia_api IS NULL";
 $conn->query($sql_update);
 ?>
     <style>
