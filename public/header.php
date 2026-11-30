@@ -319,19 +319,31 @@ function getMes($numero){
         <div class="bg-primary-lighter collapse navbar-collapse remove-padding" id="sub-header-nav">
             <div class="content-mini content-boxed">
                 <ul class="nav nav-pills nav-sub-header push">
-                    <?php if (getRol() > 4 || getRol() == 1) { ?>
-                        <li class="<?php echo $menu["ventas"]; ?>">
-                            <a href="/ventas.php">
-                                <i class="fa fa-dashboard push-5-r"></i>Ventas
+                    <?php
+                    // Ventas de mostrador y del e-commerce van en un solo desplegable para que
+                    // el menú entre en un renglón.
+                    $verVentasMostrador = getRol() > 4 || getRol() == 1;
+                    // Mismo rol mínimo que EcommerceFacturaController::ROL_MINIMO (rol_id >= 4).
+                    $verVentasEcommerce = getRol() >= 4;
+                    $claseVentas = trim(((isset($menu["ventas"])) ? $menu["ventas"] : "")." ".((isset($menu["ventas_ecommerce"])) ? $menu["ventas_ecommerce"] : ""));
+                    ?>
+                    <?php if ($verVentasMostrador || $verVentasEcommerce) { ?>
+                        <li class="dropdown <?php echo $claseVentas; ?>">
+                            <a href="javascript:void(0)" class="dropdown-toggle" data-toggle="dropdown" role="button" aria-haspopup="true" aria-expanded="false">
+                                <i class="fa fa-dashboard push-5-r"></i>Ventas<span class="caret"></span>
                             </a>
-                        </li>
-                    <?php } ?>
-                    <?php // Mismo rol mínimo que EcommerceFacturaController::ROL_MINIMO (rol_id >= 4). ?>
-                    <?php if (getRol() >= 4) { ?>
-                        <li class="<?php echo (isset($menu["ventas_ecommerce"]))?$menu["ventas_ecommerce"]:""; ?>">
-                            <a href="/ventas-ecommerce">
-                                <i class="fa fa-shopping-cart push-5-r"></i>Ventas e-commerce
-                            </a>
+                            <ul class="dropdown-menu">
+                                <?php if ($verVentasMostrador) { ?>
+                                <li>
+                                    <a href="/ventas.php">Mostrador</a>
+                                </li>
+                                <?php } ?>
+                                <?php if ($verVentasEcommerce) { ?>
+                                <li>
+                                    <a href="/ventas-ecommerce">E-commerce</a>
+                                </li>
+                                <?php } ?>
+                            </ul>
                         </li>
                     <?php } ?>
 
