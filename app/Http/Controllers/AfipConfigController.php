@@ -49,6 +49,13 @@ class AfipConfigController extends Controller
             'solicitar_datos' => 'sometimes|boolean',
         ]);
 
+        // El select de comprobante se llena consultando a AFIP; si AFIP no
+        // respondió (p. ej. certificado vencido) llega vacío. No pisar el
+        // comprobante ya configurado con NULL: sin él no se puede facturar.
+        if (($data['comprobante'] ?? null) === null) {
+            unset($data['comprobante']);
+        }
+
         $data['emitir'] = $request->boolean('emitir');
         $data['solicitar_datos'] = $request->boolean('solicitar_datos');
 

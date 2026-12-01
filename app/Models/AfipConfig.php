@@ -26,6 +26,23 @@ class AfipConfig extends Model
         return static::where('activo', true)->first();
     }
 
+    /**
+     * Opciones para el select de tipo de comprobante. Si AFIP no devolvió la
+     * lista pero hay un comprobante configurado, se ofrece ese solo, para que
+     * la pantalla lo muestre seleccionado en vez de un "--" engañoso.
+     */
+    public function opcionesComprobante(array $tiposAfip): array
+    {
+        if ($tiposAfip !== [] || $this->comprobante === null || $this->comprobante === '') {
+            return $tiposAfip;
+        }
+
+        return [(object) [
+            'Id' => $this->comprobante,
+            'Desc' => "Código {$this->comprobante} (AFIP no respondió, se mantiene el actual)",
+        ]];
+    }
+
     /** Activa un entorno de forma atómica (exactamente uno queda activo). */
     public static function activar(string $entorno): void
     {

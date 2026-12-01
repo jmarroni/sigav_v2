@@ -85,7 +85,7 @@
                                     <label>Tipo Comprobante</label>
                                     <select class="form-control" name="comprobante">
                                         <option value="">--</option>
-                                        @foreach($tipos[$key] as $t)
+                                        @foreach($cfg->opcionesComprobante($tipos[$key]) as $t)
                                             <option value="{{ $t->Id }}" {{ (string) $t->Id === (string) $cfg->comprobante ? 'selected' : '' }}>{{ $t->Desc }}</option>
                                         @endforeach
                                     </select>
