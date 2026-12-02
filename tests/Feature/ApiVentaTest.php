@@ -451,6 +451,27 @@ class ApiVentaTest extends TestCase
     }
 
     /** @test */
+    public function las_fechas_se_guardan_en_hora_argentina_como_el_sigav_viejo()
+    {
+        $this->usuarioApi();
+        // 01:30 UTC del 2 de diciembre son las 22:30 del 1 en Argentina: con UTC la
+        // venta caería en el día siguiente en los reportes del SIGAV viejo.
+        \Carbon\Carbon::setTestNow(\Carbon\Carbon::parse('2026-12-02T01:30:00Z'));
+
+        try {
+            $this->ventaCompleta('PED-TZ', [
+                'pago' => ['total' => 81461.13, 'pagado_at' => '2026-12-02T01:25:00Z'],
+            ])->assertOk();
+        } finally {
+            \Carbon\Carbon::setTestNow();
+        }
+
+        $this->assertDatabaseHas('ventas', ['referencia_api' => 'PED-TZ', 'fecha' => '2026-12-01 22:30:00']);
+        $pedido = DB::table('api_ventas_referencias')->where('referencia', 'PED-TZ')->first();
+        $this->assertSame('2026-12-01 22:25:00', \Carbon\Carbon::parse($pedido->pagado_at)->format('Y-m-d H:i:s'));
+    }
+
+    /** @test */
     public function sin_contacto_envio_ni_pago_el_pedido_sigue_funcionando_igual()
     {
         $this->usuarioApi();

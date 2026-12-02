@@ -87,7 +87,9 @@ return [
     |
     */
 
-    'timezone' => 'UTC',
+    // La misma zona que el SIGAV viejo (public/conection.php): si no, lo que graba
+    // Laravel (ventas e-commerce, CbteFch de AFIP) queda 3 horas adelantado.
+    'timezone' => env('APP_TIMEZONE', 'America/Argentina/Buenos_Aires'),
 
     /*
     |--------------------------------------------------------------------------
